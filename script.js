@@ -1,75 +1,92 @@
 (() => {
-  const body = document.body;
   const menu = document.querySelector('.nav-menu');
-  const hamburger = document.querySelector('.hamburger');
-  const themeToggle = document.getElementById('themeToggle');
-  const navLinks = document.querySelectorAll('.nav-menu a');
+  const menuButton = document.querySelector('.menu-toggle');
+  const languageButton = document.querySelector('.language-toggle');
+  const whatsappNumber = '923357300200';
 
-  function setTheme(theme) {
-    const isLight = theme === 'light';
-    body.classList.toggle('light-mode', isLight);
-    if (themeToggle) {
-      themeToggle.textContent = isLight ? '☀️' : '🌙';
-      themeToggle.setAttribute('aria-label', isLight ? 'Switch to dark mode' : 'Switch to light mode');
+  function setLanguage(language) {
+    const isUrdu = language === 'ur';
+    document.documentElement.lang = isUrdu ? 'ur' : 'en';
+    document.documentElement.dir = isUrdu ? 'rtl' : 'ltr';
+
+    document.querySelectorAll('[data-en][data-ur]').forEach((element) => {
+      element.textContent = element.dataset[isUrdu ? 'ur' : 'en'];
+    });
+
+    document.querySelectorAll('[data-current-year]').forEach((element) => {
+      element.textContent = String(new Date().getFullYear());
+    });
+
+    if (languageButton) {
+      languageButton.textContent = isUrdu ? 'English' : 'اردو';
+      languageButton.setAttribute('aria-pressed', String(isUrdu));
+      languageButton.setAttribute('aria-label', isUrdu ? 'Switch language to English' : 'Switch language to Urdu');
     }
+
     try {
-      localStorage.setItem('theme', theme);
-    } catch (error) {
-      // Ignore storage failures.
+      localStorage.setItem('abro-language', isUrdu ? 'ur' : 'en');
+    } catch {
+      // Language switching still works when storage is unavailable.
     }
   }
 
-  const savedTheme = (() => {
+  if (languageButton) {
+    let preferredLanguage = 'en';
     try {
-      return localStorage.getItem('theme') || 'dark';
-    } catch (error) {
-      return 'dark';
+      preferredLanguage = localStorage.getItem('abro-language') || 'en';
+    } catch {
+      // Use English when storage is unavailable.
     }
-  })();
-
-  setTheme(savedTheme);
-
-  if (themeToggle) {
-    themeToggle.addEventListener('click', () => {
-      const nextTheme = body.classList.contains('light-mode') ? 'dark' : 'light';
-      setTheme(nextTheme);
+    setLanguage(preferredLanguage);
+    languageButton.addEventListener('click', () => {
+      setLanguage(document.documentElement.lang === 'ur' ? 'en' : 'ur');
+    });
+  } else {
+    document.querySelectorAll('[data-current-year]').forEach((element) => {
+      element.textContent = String(new Date().getFullYear());
     });
   }
 
-  if (hamburger && menu) {
-    hamburger.addEventListener('click', () => {
-      const expanded = hamburger.getAttribute('aria-expanded') === 'true';
-      hamburger.setAttribute('aria-expanded', String(!expanded));
-      hamburger.classList.toggle('active', !expanded);
-      menu.classList.toggle('show', !expanded);
+  if (menu && menuButton) {
+    const closeMenu = () => {
+      menu.classList.remove('is-open');
+      menuButton.setAttribute('aria-expanded', 'false');
+      menuButton.querySelector('[aria-hidden="true"]').textContent = '☰';
+    };
+
+    menuButton.addEventListener('click', () => {
+      const isOpen = menuButton.getAttribute('aria-expanded') === 'true';
+      menuButton.setAttribute('aria-expanded', String(!isOpen));
+      menu.classList.toggle('is-open', !isOpen);
+      menuButton.querySelector('[aria-hidden="true"]').textContent = isOpen ? '☰' : '×';
     });
 
-    navLinks.forEach((link) => {
-      link.addEventListener('click', () => {
-        menu.classList.remove('show');
-        hamburger.classList.remove('active');
-        hamburger.setAttribute('aria-expanded', 'false');
-      });
+    menu.querySelectorAll('a').forEach((link) => link.addEventListener('click', closeMenu));
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') closeMenu();
+    });
+    document.addEventListener('click', (event) => {
+      if (!menu.contains(event.target) && !menuButton.contains(event.target)) closeMenu();
     });
   }
 
-  const sections = document.querySelectorAll('section[id]');
-  const activateLink = () => {
-    const top = window.scrollY + 150;
-    let activeId = 'home';
+  document.querySelectorAll('[data-whatsapp-form]').forEach((form) => {
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (!form.reportValidity()) return;
 
-    sections.forEach((section) => {
-      if (section.offsetTop <= top) {
-        activeId = section.getAttribute('id');
-      }
+      const formData = new FormData(form);
+      const name = String(formData.get('name') || '').trim();
+      const callback = String(formData.get('callback') || '').trim();
+      const message = String(formData.get('message') || '').trim();
+      const body = [
+        'Hello Abro Law Chamber,',
+        `My name is ${name}.`,
+        callback ? `My callback number is ${callback}.` : '',
+        `Enquiry: ${message}`,
+      ].filter(Boolean).join('\n');
+
+      window.open(`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(body)}`, '_blank', 'noopener,noreferrer');
     });
-
-    navLinks.forEach((link) => {
-      const isActive = link.getAttribute('href') === `#${activeId}`;
-      link.classList.toggle('active', isActive);
-    });
-  };
-
-  activateLink();
-  window.addEventListener('scroll', activateLink, { passive: true });
+  });
 })();
